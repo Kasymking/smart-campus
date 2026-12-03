@@ -1,5 +1,5 @@
 /*
- * Eight shared acceptance tests (T1–T8). Same inputs are used for the Power Apps track.
+ * Shared acceptance tests (T1–T10). The T1–T8 inputs are also used for the Power Apps track.
  * Fixed "now" = 26.11.2026 09:00 so results are reproducible.
  * Run in Node:  node tests.js        In browser: "Run acceptance tests" button.
  */
@@ -18,6 +18,9 @@
     { id: "T5", name: "Duration = 121", input: { start: at("2026-12-01T11:00"), durationMinutes: 121, blocked: false }, expect: { available: false, reason: "INVALID_DURATION" } },
     { id: "T6", name: "Past start time", input: { start: at("2026-11-25T10:00"), durationMinutes: 60, blocked: false }, expect: { available: false, reason: "PAST_START" } },
     { id: "T7", name: "Adjacent, non-overlapping", input: { start: at("2026-12-01T10:30"), durationMinutes: 30, blocked: false }, expect: { available: true, reason: "OK" } },
+    { id: "T9", name: "Duration = 120 (upper limit)", input: { start: at("2026-12-01T11:00"), durationMinutes: 120, blocked: false }, expect: { available: true, reason: "OK" } },
+    // Regression test for the 121-minute message (Issues #1 and #2).
+    { id: "T10", name: "Duration = 121 explains the limit", input: { start: at("2026-12-01T11:00"), durationMinutes: 121, blocked: false }, expect: { available: false, reason: "INVALID_DURATION", message: "Duration is too long: 121 minutes requested, the maximum is 120 minutes." } },
   ];
 
   function runAll() {
@@ -25,11 +28,12 @@
     const snapshot = JSON.stringify(bookings);
     const results = CASES.map((c) => {
       const out = R.checkAvailability({ ...c.input, bookings, now: NOW });
-      const pass = out.available === c.expect.available && out.reason === c.expect.reason;
+      const messageOk = c.expect.message === undefined || out.message === c.expect.message;
+      const pass = out.available === c.expect.available && out.reason === c.expect.reason && messageOk;
       return {
         id: c.id, name: c.name,
-        expected: `${c.expect.available ? "Available" : "Unavailable"} / ${c.expect.reason}`,
-        observed: `${out.available ? "Available" : "Unavailable"} / ${out.reason}`,
+        expected: `${c.expect.available ? "Available" : "Unavailable"} / ${c.expect.reason}` + (c.expect.message ? ` / ${c.expect.message}` : ""),
+        observed: `${out.available ? "Available" : "Unavailable"} / ${out.reason}` + (c.expect.message ? ` / ${out.message}` : ""),
         message: out.message, pass,
       };
     });
