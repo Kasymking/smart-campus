@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Campus Room Availability Checker — code-based</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1d2330; --muted:#5d6678; --line:#dde1e8; --ok:#137a3a; --okbg:#e6f5ec; --bad:#b42318; --badbg:#fdecea; --accent:#2457c5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .grid { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input[type=datetime-local], input[type=number] { width:100%; padding:8px 10px; font:inherit; border:1px solid var(--line); border-radius:6px; }
+  .check { display:flex; align-items:center; gap:8px; margin-top:12px; font-weight:600; }
+  button { margin-top:14px; padding:9px 16px; font:inherit; font-weight:600; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  .hint { color:var(--muted); font-size:13px; }
+  #result { margin-top:14px; padding:12px; border-radius:8px; display:none; }
+  #result.ok { display:block; background:var(--okbg); color:var(--ok); }
+  #result.bad { display:block; background:var(--badbg); color:var(--bad); }
+  #result .code { font-family: ui-monospace, Consolas, monospace; font-size:12px; opacity:.8; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .pass { color:var(--ok); font-weight:700; } .fail { color:var(--bad); font-weight:700; }
+  .tests { margin-top:16px; overflow-x:auto; }
+  footer { margin-top:16px; color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Smart Campus Room Availability Checker</h1>
+  <p class="sub">Code-based track · HTML + JavaScript · Room <strong id="room"></strong> · fictional data only</p>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="h-check">
+      <h2 id="h-check">Check availability</h2>
+      <form id="form" novalidate>
+        <label for="start">Start date &amp; time</label>
+        <input id="start" type="datetime-local" required>
+        <label for="duration">Duration (minutes, 1–120)</label>
+        <input id="duration" type="number" min="1" max="120" step="1" value="60" required>
+        <label class="check"><input id="blocked" type="checkbox"> Room is blocked (maintenance)</label>
+        <button type="submit">Check</button>
+      </form>
+      <div id="result" role="status" aria-live="polite"><div id="msg"></div><div class="code" id="code"></div></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-book">
+      <h2 id="h-book">Existing bookings (read-only)</h2>
+      <table><thead><tr><th>#</th><th>Title</th><th>Start</th><th>End</th></tr></thead><tbody id="bookings"></tbody></table>
+      <p class="hint">Intervals are half-open: a booking ending at 10:30 does not clash with one starting at 10:30.</p>
+    </section>
+  </div>
+
+  <section class="card tests" aria-labelledby="h-tests">
+    <h2 id="h-tests">Acceptance tests T1–T8 <span class="hint">(fixed "now" = 26.11.2026 09:00)</span></h2>
+    <button class="secondary" id="run" type="button">Run acceptance tests</button>
+    <div id="testout"></div>
+  </section>
+
+  <footer>Layers: <code>rules.js</code> (validation + availability) · <code>tests.js</code> (T1–T8) · <code>index.html</code> (UI only). Output is rendered with <code>textContent</code> — no HTML injection.</footer>
+</main>
+
+<script src="rules.js"></script>
+<script src="tests.js"></script>
+<script>
+  "use strict";
+  const R = window.RoomRules, $ = (id) => document.getElementById(id);
+  const cell = (tr, text, cls) => { const td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; tr.appendChild(td); };
+
+  $("room").textContent = R.ROOM;
+  for (const b of R.BOOKINGS) {
+    const tr = document.createElement("tr");
+    cell(tr, b.id); cell(tr, b.title); cell(tr, R.fmt(new Date(b.start))); cell(tr, R.fmt(new Date(b.end)));
+    $("bookings").appendChild(tr);
+  }
+
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const raw = $("duration").value.trim();
+    const res = R.checkAvailability({
+      start: $("start").value ? new Date($("start").value) : null,
+      durationMinutes: raw === "" ? NaN : Number(raw),
+      blocked: $("blocked").checked,
+      bookings: R.BOOKINGS,
+      now: new Date(),
+    });
+    $("result").className = res.available ? "ok" : "bad";
+    $("msg").textContent = (res.available ? "✅ " : "❌ ") + res.message;
+    $("code").textContent = `available = ${res.available} · reason = ${res.reason}`;
+  });
+
+  $("run").addEventListener("click", () => {
+    const rows = window.RoomTests.runAll();
+    const table = document.createElement("table");
+    table.innerHTML = "<thead><tr><th>ID</th><th>Case</th><th>Expected</th><th>Observed</th><th>Message</th><th>Result</th></tr></thead>";
+    const tb = document.createElement("tbody");
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      cell(tr, r.id); cell(tr, r.name); cell(tr, r.expected); cell(tr, r.observed); cell(tr, r.message);
+      cell(tr, r.pass ? "PASS" : "FAIL", r.pass ? "pass" : "fail");
+      tb.appendChild(tr);
+    }
+    table.appendChild(tb);
+    const passed = rows.filter((r) => r.pass).length;
+    const sum = document.createElement("p");
+    sum.innerHTML = `<strong></strong>`; sum.firstChild.textContent = `${passed} / ${rows.length} passed`;
+    $("testout").replaceChildren(table, sum);
+  });
+</script>
+</body>
+</html>
