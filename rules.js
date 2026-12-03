@@ -42,6 +42,12 @@
       return { reason: REASONS.PAST_START, message: "Start time must be in the future." };
     }
     const d = Number(durationMinutes);
+    if (Number.isInteger(d) && d > MAX_DURATION) {
+      return {
+        reason: REASONS.INVALID_DURATION,
+        message: `Duration is too long: ${d} minutes requested, the maximum is ${MAX_DURATION} minutes.`,
+      };
+    }
     if (!Number.isInteger(d) || d <= 0 || d > MAX_DURATION) {
       return {
         reason: REASONS.INVALID_DURATION,
